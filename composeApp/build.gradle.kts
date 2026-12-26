@@ -534,6 +534,9 @@ kotlin {
                 implementation(files(sherpaOnnxAar).builtBy(downloadAudioSyncRuntime))
                 implementation(libs.compose.uiToolingPreview)
                 implementation(libs.androidx.appcompat)
+                // Explicit: WindowInsetsControllerCompat/WindowCompat (player system bars)
+                // must not rely on a transitive androidx.core.
+                implementation(libs.androidx.core.ktx)
                 implementation(libs.androidx.documentfile)
                 implementation(libs.androidx.activity.compose)
                 implementation(libs.androidx.core.splashscreen)
