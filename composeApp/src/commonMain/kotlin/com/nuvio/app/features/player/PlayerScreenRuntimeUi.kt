@@ -455,6 +455,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     animeContent = animeContentState.value,
                     discPlaybackEnabled = !isLiveTvPlayback && !parentMetaType.equals("live", ignoreCase = true),
                     liveStream = isLiveTvPlayback,
+                    knownDurationMs = knownDurationMs.takeIf { activeSourceUrl == sourceUrl },
                     controlsVisible = playerSettingsUiState.liftSubtitlesWithControls &&
                         controlsVisible && !playerControlsLocked && !isInPip && fold == null,
                     onInitialPositionHandled = { key, handled ->

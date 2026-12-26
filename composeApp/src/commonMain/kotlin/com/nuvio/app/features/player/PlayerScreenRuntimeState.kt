@@ -92,6 +92,17 @@ internal class PlayerScreenRuntime(
     var externalSubtitles by mutableStateOf(args.externalSubtitles)
     val isSeries: Boolean get() = parentMetaType == "series"
     val isLiveTvPlayback: Boolean get() = contentType == "live"
+    val knownDurationMs: Long? get() = args.knownDurationMs?.takeIf { it > 0L }
+
+    /**
+     * A saved trecho or channel recording opened from downloads: it
+     * plays from its own start and never touches the title's resume,
+     * progress or trackers (synthetic video id, set at launch).
+     */
+    val isIsolatedLocalPlayback: Boolean
+        get() = activeVideoId?.let { videoId ->
+            videoId.startsWith("clip:") || videoId.startsWith("recording:")
+        } == true
 
     lateinit var scope: CoroutineScope
     lateinit var hapticFeedback: HapticFeedback

@@ -145,6 +145,15 @@ data class DownloadItem(
     val recordingAlternates: List<RecordingAlternateSource> = emptyList(),
     /** RecordingNotice code when the recording changed course or ended early. */
     val recordingNotice: String? = null,
+    /**
+     * Real media duration of a clip/recording file, probed when it
+     * completed. The concatenated TS/fMP4 these transfers write carries
+     * no duration the player can read (the bar sat at 00:00), so the
+     * item itself remembers how long it is. Null elsewhere and on items
+     * recorded before this field existed; [knownDurationMs] derives a
+     * fallback for those.
+     */
+    val mediaDurationMs: Long? = null,
     val createdAtEpochMs: Long,
     val updatedAtEpochMs: Long,
 ) {
@@ -173,6 +182,33 @@ data class DownloadItem(
 
     val isPlayable: Boolean
         get() = status == DownloadStatus.Completed && !localFileUri.isNullOrBlank()
+
+    /**
+     * How long a clip/recording file plays, for the player bar and seek:
+     * the probed duration when completion stored one, else what the item
+     * already knows (a recording's wall clock, a clip's actual or marked
+     * range) so recordings made before [mediaDurationMs] existed still
+     * show a total instead of 00:00. Null for a full download, whose
+     * container carries its own duration.
+     */
+    val knownDurationMs: Long?
+        get() {
+            if (!isClip && !isRecording) return null
+            mediaDurationMs?.takeIf { it > 0L }?.let { return it }
+            if (isRecording) {
+                val startedAt = recordingStartedAtEpochMs ?: return null
+                val endedAt = recordingEndedAtEpochMs ?: return null
+                return (endedAt - startedAt).takeIf { it > 0L }
+            }
+            val actualStart = clipActualStartMs
+            val actualEnd = clipActualEndMs
+            if (actualStart != null && actualEnd != null && actualEnd > actualStart) {
+                return actualEnd - actualStart
+            }
+            val markedStart = clipStartMs ?: return null
+            val markedEnd = clipEndMs ?: return null
+            return (markedEnd - markedStart).takeIf { it > 0L }
+        }
 
     val displaySubtitle: String
         get() = episodeTitle.orEmpty()

@@ -77,6 +77,9 @@ actual fun PlatformPlayerSurface(
     maxVideoHeightPx: Int?,
     startMuted: Boolean,
     secondaryWindow: Boolean,
+    // mpv reads the local file's duration itself; the runtime snapshot
+    // fallback covers the bar when it cannot.
+    knownDurationMs: Long?,
     onInitialPositionHandled: (key: String, handled: Boolean) -> Unit,
     onControllerReady: (PlayerEngineController) -> Unit,
     onSnapshot: (PlayerPlaybackSnapshot) -> Unit,

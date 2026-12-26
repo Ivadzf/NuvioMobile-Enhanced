@@ -50,4 +50,6 @@ internal data class PlayerScreenArgs(
     val sourceAutoSelected: Boolean = false,
     val liveAlternateChannels: List<com.nuvio.app.features.livetv.LiveTvChannel> = emptyList(),
     val liveZapChannelIds: List<String> = emptyList(),
+    /** Duration of a local trecho/gravacao file with none in its container. */
+    val knownDurationMs: Long? = null,
 )

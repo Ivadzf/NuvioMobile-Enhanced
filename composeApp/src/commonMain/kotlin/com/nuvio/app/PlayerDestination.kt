@@ -85,6 +85,7 @@ internal fun PlayerDestination(
         sourceAutoSelected = launch.sourceAutoSelected,
         liveAlternateChannels = launch.liveAlternateChannels,
         liveZapChannelIds = launch.liveZapChannelIds,
+        knownDurationMs = launch.knownDurationMs,
         onBack = onBack,
         onOpenInExternalPlayer = { request ->
             val playerLaunch = PlayerLaunch(

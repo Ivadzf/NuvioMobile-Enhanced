@@ -62,6 +62,12 @@ data class PlayerLaunch(
     val liveAlternateChannels: List<com.nuvio.app.features.livetv.LiveTvChannel> = emptyList(),
     /** Ordem da lista/grupo de onde o canal foi aberto, p/ o zap rapido. */
     val liveZapChannelIds: List<String> = emptyList(),
+    /**
+     * Duration of a local clip/recording file whose container declares
+     * none (concatenated TS/fMP4): the bar and seek use it whenever the
+     * engine reports no duration of its own. Null for normal sources.
+     */
+    val knownDurationMs: Long? = null,
 )
 
 object PlayerLaunchStore {

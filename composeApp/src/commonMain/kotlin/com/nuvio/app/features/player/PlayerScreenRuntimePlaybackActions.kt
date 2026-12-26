@@ -49,10 +49,18 @@ internal fun PlayerScreenRuntime.updatePlaybackSnapshot(
 ): Boolean {
     if (playbackKey != activePlaybackKey) return false
     val rated = if (partyRateNudge != null) snapshot.copy(playbackSpeed = partyBaseRate()) else snapshot
-    val timed = if (rated.durationMs <= 0L && playbackSnapshotKey == playbackKey) {
-        rated.copy(durationMs = playbackSnapshot.durationMs)
-    } else {
-        rated
+    val knownDuration = knownDurationMs
+    val timed = when {
+        rated.durationMs > 0L -> rated
+        // A trecho/gravacao file declares no duration in its container
+        // (concatenated TS/fMP4 sat at 00:00): the item's known duration
+        // drives the bar and seek until/unless the engine reads its own.
+        // Only on the launched local source, never after a source switch.
+        knownDuration != null && activeSourceUrl == sourceUrl ->
+            rated.copy(durationMs = knownDuration)
+        playbackSnapshotKey == playbackKey ->
+            rated.copy(durationMs = playbackSnapshot.durationMs)
+        else -> rated
     }
     if (playbackSnapshotKey != playbackKey) {
         // The same item on another source or engine keeps what it had really reached; a new
@@ -97,6 +105,10 @@ internal fun PlayerScreenRuntime.updatePlaybackSnapshot(
 private fun PlayerScreenRuntime.guardAbruptEnd(
     snapshot: PlayerPlaybackSnapshot,
 ): PlayerPlaybackSnapshot {
+    // A local trecho/gravacao ending is its real end, even when the
+    // known duration (wall clock on older recordings) runs past the
+    // media: no dead-source fallback for a file on disk.
+    if (isIsolatedLocalPlayback) return snapshot
     if (!snapshot.isEnded && !snapshot.endedEarly) {
         abruptEndPositionMs = null
         return snapshot
@@ -138,6 +150,7 @@ internal val PlayerScreenRuntime.activePlaybackIdentity: String
 
 internal val PlayerScreenRuntime.shouldTrackWatchProgress: Boolean
     get() = !isLiveTvPlayback && !parentMetaType.equals("live", ignoreCase = true) &&
+        !isIsolatedLocalPlayback &&
         !playerSettingsUiState.privateViewingEnabled && !playbackSnapshot.discExtraPlaying
 
 internal val PlayerScreenRuntime.activePlaybackKey: PlaybackKey

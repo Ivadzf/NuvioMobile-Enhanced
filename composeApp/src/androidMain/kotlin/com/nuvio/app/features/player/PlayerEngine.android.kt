@@ -174,6 +174,7 @@ actual fun PlatformPlayerSurface(
     maxVideoHeightPx: Int?,
     startMuted: Boolean,
     secondaryWindow: Boolean,
+    knownDurationMs: Long?,
     onInitialPositionHandled: (key: String, handled: Boolean) -> Unit,
     onControllerReady: (PlayerEngineController) -> Unit,
     onSnapshot: (PlayerPlaybackSnapshot) -> Unit,
@@ -280,6 +281,7 @@ actual fun PlatformPlayerSurface(
             maxVideoHeightPx = maxVideoHeightPx,
             startMuted = startMuted,
             secondaryWindow = secondaryWindow,
+            knownDurationMs = knownDurationMs,
             onInitialPositionHandled = onInitialPositionHandled,
             onControllerReady = surfaceOnControllerReady,
             onSnapshot = surfaceOnSnapshot,
@@ -360,6 +362,7 @@ private fun ExoPlayerSurface(
     maxVideoHeightPx: Int?,
     startMuted: Boolean,
     secondaryWindow: Boolean,
+    knownDurationMs: Long?,
     onInitialPositionHandled: (key: String, handled: Boolean) -> Unit,
     onControllerReady: (PlayerEngineController) -> Unit,
     onSnapshot: (PlayerPlaybackSnapshot) -> Unit,
@@ -510,10 +513,25 @@ private fun ExoPlayerSurface(
         resolvedMediaItem.isLocalFileSource()
     }
 
-    val extractorsFactory = remember(sourceUrl, liveStream) {
+    // A trecho/gravacao file (concatenated TS/fMP4) declares no duration
+    // and reports itself unseekable, so the bar sat at 00:00 and seek
+    // went nowhere. With the item's known duration the extractor output
+    // gains a proportional seek map (see KnownDurationSeekMap), and TS
+    // may land on a non-IDR keyframe like live, instead of freezing
+    // until the next IDR after a seek.
+    val knownLocalDurationMs = knownDurationMs?.takeIf { durationMs ->
+        durationMs > 0L && !liveStream && isLocalFileSource
+    }
+    val extractorsFactory = remember(sourceUrl, liveStream, knownLocalDurationMs) {
         DefaultExtractorsFactory()
             .setTsExtractorFlags(
-                DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS or liveTsExtractorFlags(liveStream),
+                DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS or
+                    liveTsExtractorFlags(liveStream) or
+                    (if (knownLocalDurationMs != null) {
+                        DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES
+                    } else {
+                        0
+                    }),
             )
             .setTsExtractorTimestampSearchBytes(1500 * TsExtractor.TS_PACKET_SIZE)
             .let { factory -> // AutoSync hook: no observation while disabled.
@@ -529,6 +547,14 @@ private fun ExoPlayerSurface(
                 } else factory
             }
             .let { factory -> aiostreamsAss?.extractors(factory) ?: factory }
+            .let { factory ->
+                val durationMs = knownLocalDurationMs ?: return@let factory
+                KnownDurationExtractorsFactory(
+                    delegate = factory,
+                    durationMs = durationMs,
+                    sourceUrl = sourceUrl,
+                )
+            }
     }
     val networkBytesRead = remember(playerSourceKey) { AtomicLong(0L) }
     val networkSpeedSampler = remember(playerSourceKey) { ByteRateSampler() }

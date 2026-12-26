@@ -149,6 +149,11 @@ expect fun PlatformPlayerSurface(
      * pause the main window), no Now Playing, hardware-decoder engine.
      */
     secondaryWindow: Boolean = false,
+    /**
+     * Duration of a local trecho/gravacao file whose container declares
+     * none; lets the engine build a seekable timeline for it.
+     */
+    knownDurationMs: Long? = null,
     onInitialPositionHandled: (key: String, handled: Boolean) -> Unit = { _, _ -> },
     onControllerReady: (PlayerEngineController) -> Unit,
     onSnapshot: (PlayerPlaybackSnapshot) -> Unit,

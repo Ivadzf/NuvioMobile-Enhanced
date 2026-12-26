@@ -163,4 +163,85 @@ class LiveRecordingTest {
         assertEquals("recording|rec1", recording.logicalContentKey)
         assertEquals(null, recording.showKey)
     }
+
+    @Test
+    fun recordingKnownDurationForPlayerBar() {
+        val recording = DownloadItem(
+            id = "rec2",
+            contentType = "recording",
+            parentMetaId = "live-recording:rec2",
+            parentMetaType = "recording",
+            videoId = "channel-1",
+            title = "Programa",
+            streamTitle = "Canal",
+            providerName = "Live TV",
+            sourceUrl = "https://cdn.example/live.m3u8",
+            fileName = "Canal - Programa_rec2.ts",
+            status = DownloadStatus.Completed,
+            recordingChannelName = "Canal",
+            recordingStartedAtEpochMs = 1_000_000L,
+            createdAtEpochMs = 1_000_000L,
+            updatedAtEpochMs = 1_000_000L,
+        )
+        // Still recording: no total yet.
+        assertEquals(null, recording.knownDurationMs)
+        // Recorded before mediaDurationMs existed: wall clock is the
+        // fallback so the bar shows a total instead of 00:00.
+        assertEquals(
+            180_000L,
+            recording.copy(recordingEndedAtEpochMs = 1_180_000L).knownDurationMs,
+        )
+        // Probed duration at completion wins over the wall clock.
+        assertEquals(
+            172_000L,
+            recording.copy(
+                recordingEndedAtEpochMs = 1_180_000L,
+                mediaDurationMs = 172_000L,
+            ).knownDurationMs,
+        )
+    }
+
+    @Test
+    fun clipKnownDurationForPlayerBar() {
+        val clip = DownloadItem(
+            id = "clip1",
+            contentType = "movie",
+            parentMetaId = "tt123",
+            parentMetaType = "movie",
+            videoId = "tt123",
+            title = "Filme",
+            streamTitle = "Filme",
+            providerName = "Fonte",
+            sourceUrl = "https://cdn.example/v.m3u8",
+            fileName = "Filme clip_clip1.ts",
+            status = DownloadStatus.Completed,
+            clipStartMs = 60_000L,
+            clipEndMs = 120_000L,
+            createdAtEpochMs = 1_000L,
+            updatedAtEpochMs = 1_000L,
+        )
+        // Marked range until the real cut is known.
+        assertEquals(60_000L, clip.knownDurationMs)
+        // Actual segment/keyframe range wins over the marked one.
+        assertEquals(
+            66_000L,
+            clip.copy(clipActualStartMs = 57_000L, clipActualEndMs = 123_000L)
+                .knownDurationMs,
+        )
+        // Probed duration wins over both.
+        assertEquals(
+            65_500L,
+            clip.copy(
+                clipActualStartMs = 57_000L,
+                clipActualEndMs = 123_000L,
+                mediaDurationMs = 65_500L,
+            ).knownDurationMs,
+        )
+        // A full download carries its own container duration: no hint.
+        assertEquals(
+            null,
+            clip.copy(clipStartMs = null, clipEndMs = null, mediaDurationMs = 65_500L)
+                .knownDurationMs,
+        )
+    }
 }

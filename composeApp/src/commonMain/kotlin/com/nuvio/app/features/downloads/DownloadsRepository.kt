@@ -601,6 +601,7 @@ object DownloadsRepository {
         downloadId: String,
         endedAtEpochMs: Long,
         notice: String?,
+        mediaDurationMs: Long? = null,
     ) {
         if (!hasLoaded) return
         mutateItem(downloadId) { current ->
@@ -608,6 +609,7 @@ object DownloadsRepository {
                 current.copy(
                     recordingEndedAtEpochMs = endedAtEpochMs,
                     recordingNotice = notice ?: current.recordingNotice,
+                    mediaDurationMs = mediaDurationMs ?: current.mediaDurationMs,
                 )
             } else {
                 current
@@ -907,9 +909,26 @@ object DownloadsRepository {
                     dropHandle(item.id)
                     mutateItem(item.id) { current ->
                         if (current.status != DownloadStatus.Downloading) return@mutateItem current
+                        // O registro da plataforma guarda o desfecho do
+                        // trecho/gravacao (faixa real, fim, duracao
+                        // sondada); sem trazer p/ ca, a lista/player so
+                        // viam isso no proximo restore.
+                        val completed = runCatching {
+                            DownloadsPlatformDownloader.restoreItem(current)
+                        }.getOrNull()
                         current.copy(
                             status = DownloadStatus.Completed,
                             localFileUri = localFileUri,
+                            clipActualStartMs = completed?.clipActualStartMs
+                                ?: current.clipActualStartMs,
+                            clipActualEndMs = completed?.clipActualEndMs
+                                ?: current.clipActualEndMs,
+                            recordingEndedAtEpochMs = completed?.recordingEndedAtEpochMs
+                                ?: current.recordingEndedAtEpochMs,
+                            recordingNotice = completed?.recordingNotice
+                                ?: current.recordingNotice,
+                            mediaDurationMs = completed?.mediaDurationMs
+                                ?: current.mediaDurationMs,
                             downloadedBytes = if (totalBytes != null && totalBytes > 0L) {
                                 totalBytes
                             } else {

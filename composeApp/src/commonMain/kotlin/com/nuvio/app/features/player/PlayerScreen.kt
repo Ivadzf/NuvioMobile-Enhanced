@@ -58,6 +58,7 @@ fun PlayerScreen(
     sourceAutoSelected: Boolean = false,
     liveAlternateChannels: List<com.nuvio.app.features.livetv.LiveTvChannel> = emptyList(),
     liveZapChannelIds: List<String> = emptyList(),
+    knownDurationMs: Long? = null,
 ) {
     DisposableEffect(Unit) {
         PlaybackActivity.enter()
@@ -124,6 +125,7 @@ fun PlayerScreen(
             sourceAutoSelected = sourceAutoSelected,
             liveAlternateChannels = liveAlternateChannels,
             liveZapChannelIds = liveZapChannelIds,
+            knownDurationMs = knownDurationMs,
         )
     )
 }

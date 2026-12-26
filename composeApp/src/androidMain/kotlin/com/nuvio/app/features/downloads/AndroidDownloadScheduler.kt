@@ -185,6 +185,8 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 downloadedBytes = destination.length(),
                 totalBytes = destination.length(),
                 errorMessage = null,
+                mediaDurationMs = item.mediaDurationMs
+                    ?: probeRecordedMediaDurationMs(destination),
                 recordingEndedAtEpochMs = item.recordingEndedAtEpochMs ?: now,
                 recordingNotice = item.recordingNotice
                     ?: RecordingNotice.RESUMED_AFTER_RESTART,
@@ -403,6 +405,27 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 throw IOException("Could not finalize the downloaded file")
             }
             val bytes = destination.length()
+            // Trecho/gravacao: sonda a duracao real do arquivo antes da
+            // exportacao apagar a copia local. O container concatenado
+            // nao declara duracao; sem isto a barra do player fica 00:00.
+            // Sonda fora da faixa esperada (PCR resetado no failover)
+            // perde p/ a duracao que o item ja conhece.
+            val probedDurationMs = if (transfer.item.isClip || transfer.item.isRecording) {
+                probeRecordedMediaDurationMs(destination)
+            } else {
+                null
+            }
+            val mediaDurationMs = saneProbedDurationMs(
+                probedMs = probedDurationMs,
+                expectedMs = transfer.item.copy(
+                    clipActualStartMs = clipResult?.actualStartMs
+                        ?: transfer.item.clipActualStartMs,
+                    clipActualEndMs = clipResult?.actualEndMs
+                        ?: transfer.item.clipActualEndMs,
+                    recordingEndedAtEpochMs = recordingResult?.endedAtEpochMs
+                        ?: transfer.item.recordingEndedAtEpochMs,
+                ).knownDurationMs,
+            )
             val exportedUri = exportFolder?.let { AndroidDownloadExport.copyInto(it, destination).toString() }
             val completed = updateActive(transfer) { current ->
                 if (exportedUri != null) {
@@ -417,6 +440,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
                     errorMessage = null,
                     clipActualStartMs = clipResult?.actualStartMs ?: current.item.clipActualStartMs,
                     clipActualEndMs = clipResult?.actualEndMs ?: current.item.clipActualEndMs,
+                    mediaDurationMs = mediaDurationMs ?: current.item.mediaDurationMs,
                     recordingEndedAtEpochMs = recordingResult?.endedAtEpochMs
                         ?: current.item.recordingEndedAtEpochMs,
                     recordingNotice = recordingResult?.notice ?: current.item.recordingNotice,
@@ -430,6 +454,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
                     downloadId = transfer.item.id,
                     endedAtEpochMs = recordingResult.endedAtEpochMs,
                     notice = recordingResult.notice,
+                    mediaDurationMs = mediaDurationMs,
                 )
             }
             false
@@ -512,6 +537,19 @@ internal class AndroidDownloadScheduler(val context: Context) {
         const val JOB_NAMESPACE = "nuvio-downloads"
         private const val TAG = "NuvioDownloads"
     }
+}
+
+/**
+ * A probed clip/recording duration, unless it disagrees wildly with
+ * what the item already knows (wall clock / clip range): a PCR reset
+ * across a failover can report hours for a minute of media, and the
+ * known duration is the honest fallback then.
+ */
+internal fun saneProbedDurationMs(probedMs: Long?, expectedMs: Long?): Long? {
+    val probed = probedMs?.takeIf { it > 0L } ?: return null
+    val expected = expectedMs?.takeIf { it > 0L } ?: return probed
+    val toleranceMs = maxOf(expected / 2L, 60_000L)
+    return probed.takeIf { kotlin.math.abs(it - expected) <= toleranceMs }
 }
 
 internal fun shouldRetryAndroidDownload(error: Exception, retries: Int): Boolean =
