@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.collect
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.subtitle_autosync_toast_failed
 import nuvio.composeapp.generated.resources.subtitle_autosync_toast_not_needed
+import nuvio.composeapp.generated.resources.subtitle_autosync_toast_partial
 import nuvio.composeapp.generated.resources.subtitle_autosync_toast_synced
 import org.jetbrains.compose.resources.getString
 
@@ -41,6 +42,7 @@ internal fun PlayerScreenRuntime.configureAutoSyncController(
     controller.setAutoSyncContent(
         contentType = activeAddonSubtitleType.takeIf { it.isNotBlank() },
         videoId = activeVideoId?.takeIf { it.isNotBlank() },
+        filename = (activeSourceFilename ?: activeTorrentFilename)?.takeIf { it.isNotBlank() },
     )
     controller.setAutoSyncSubtitleCandidates(currentAutoSyncCandidates())
     controller.setAutoSyncOverrides(autoSyncOverrides.toMap())
@@ -89,6 +91,7 @@ internal fun PlayerScreenRuntime.BindAutoSyncRuntimeEffects() {
             val message = when (status.state) {
                 AutoSyncState.IN_PROGRESS -> return@collect
                 AutoSyncState.SYNCED -> Res.string.subtitle_autosync_toast_synced
+                AutoSyncState.PARTIAL -> Res.string.subtitle_autosync_toast_partial
                 AutoSyncState.NOT_NEEDED -> Res.string.subtitle_autosync_toast_not_needed
                 AutoSyncState.NO_FIT,
                 AutoSyncState.NO_REFERENCE,
@@ -117,10 +120,11 @@ internal fun PlayerScreenRuntime.BindAutoSyncRuntimeEffects() {
         preferredSubtitleSelectionApplied = false
         refreshTracks()
     }
-    LaunchedEffect(playerController, activeAddonSubtitleType, activeVideoId) {
+    LaunchedEffect(playerController, activeAddonSubtitleType, activeVideoId, activeSourceFilename, activeTorrentFilename) {
         playerController?.setAutoSyncContent(
             contentType = activeAddonSubtitleType.takeIf { it.isNotBlank() },
             videoId = activeVideoId?.takeIf { it.isNotBlank() },
+            filename = (activeSourceFilename ?: activeTorrentFilename)?.takeIf { it.isNotBlank() },
         )
     }
     LaunchedEffect(playerController, externalSubtitles) {

@@ -137,6 +137,11 @@ object TraktAuthRepository : TrackingAuthProvider {
         return _uiState.value
     }
 
+    internal fun currentAccountKey(): String? {
+        val state = authState
+        return state.userSlug?.takeIf(String::isNotBlank) ?: state.username?.takeIf(String::isNotBlank)
+    }
+
     // Apps novos do Trakt nao recebem Client Secret: login e PKCE
     // so com Client ID. Secret presente = fluxo legado, como antes.
     fun hasRequiredCredentials(): Boolean = TraktConfig.CLIENT_ID.isNotBlank()

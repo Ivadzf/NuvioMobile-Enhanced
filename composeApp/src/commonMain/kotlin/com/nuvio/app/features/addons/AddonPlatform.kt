@@ -7,6 +7,8 @@ internal expect object AddonStorage {
     fun saveAddonEnabledStates(profileId: Int, states: Map<String, Boolean>)
     fun loadAddonHealth(profileId: Int): String?
     fun saveAddonHealth(profileId: Int, payload: String)
+    fun loadPendingEdits(profileId: Int): String?
+    fun savePendingEdits(profileId: Int, payload: String?)
 }
 
 /** Falha HTTP com o codigo junto; a mensagem segue a localizada de sempre. */

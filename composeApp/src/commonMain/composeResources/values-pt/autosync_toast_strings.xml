@@ -2,7 +2,9 @@
 <resources>
     <string name="autosync_toast_no_fit">A sincronização falhou: estas legendas não correspondem a esta versão do vídeo.</string>
     <string name="autosync_label_synced">Sincronizado automaticamente</string>
+    <string name="autosync_status_partial">Parcialmente sincronizado</string>
     <string name="subtitle_autosync_toast_synced">Sincronia da legenda acertada sozinha</string>
+    <string name="subtitle_autosync_toast_partial">Sincronia da legenda acertada numa parte do vídeo</string>
     <string name="subtitle_autosync_toast_not_needed">A legenda já estava sincronizada</string>
     <string name="subtitle_autosync_toast_failed">Não consegui acertar a sincronia da legenda sozinho</string>
 </resources>

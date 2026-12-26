@@ -3,6 +3,7 @@
     <string name="autosync_label_synced">Auto synced</string>
     <string name="autosync_status_title">Auto Sync Status</string>
     <string name="autosync_status_synced">Synced</string>
+    <string name="autosync_status_partial">Partially synced</string>
     <string name="autosync_status_not_needed">Not needed</string>
     <string name="autosync_status_in_progress">In progress</string>
     <string name="autosync_status_no_fit">May not match</string>
@@ -28,6 +29,7 @@
     <string name="subtitle_sync_stat_coverage">Matched lines</string>
     <string name="subtitle_sync_stat_user_delay">Your delay</string>
     <string name="subtitle_autosync_toast_synced">Subtitle sync fixed on its own</string>
+    <string name="subtitle_autosync_toast_partial">Subtitle sync fixed for part of the video</string>
     <string name="subtitle_autosync_toast_not_needed">The subtitle was already in sync</string>
     <string name="subtitle_autosync_toast_failed">Could not fix the subtitle sync on its own</string>
     <string name="player_subtitles_turned_on">Subtitles on</string>

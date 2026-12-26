@@ -334,6 +334,7 @@ private fun BuiltInUsenetAddonRow(
     var showUsenetNotice by remember { mutableStateOf(false) }
     BuiltInUsenetAddonCard(
         enabled = sources.enabled,
+        customName = sources.customAddonName,
         dragHandleScope = dragHandleScope,
         modifier = modifier,
         compact = compact,
@@ -830,6 +831,7 @@ private fun addonHealthRelativeTime(checkedAtMs: Long, nowMs: Long): String {
 @Composable
 private fun BuiltInUsenetAddonCard(
     enabled: Boolean,
+    customName: String,
     dragHandleScope: ReorderableCollectionItemScope?,
     onEnabledChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -844,7 +846,7 @@ private fun BuiltInUsenetAddonCard(
             Spacer(modifier = Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(Res.string.usenet_builtin_addon_title),
+                    text = customName.ifBlank { stringResource(Res.string.usenet_builtin_addon_title) },
                     style = MaterialTheme.typography.headlineLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )

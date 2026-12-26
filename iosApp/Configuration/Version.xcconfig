@@ -21,5 +21,11 @@
 // do programa do EPG, item na lista de downloads, sobrevive a sair do
 // player com notificacao e parar pela notificacao, tetos de 6 h/8 GB/
 // espaco livre com aviso e failover de copia registrado no item.
-CURRENT_PROJECT_VERSION=10008
+// 10009 brings the 12 official commits after beta.11 (2026-12-26):
+// embedded subtitle autosync local alignment/progressive apply
+// (#3026), Trakt Retry-After on last_activities (#3101), local addon
+// edits merged with the server list (bb40999) and per-indexer Usenet
+// search modes/filters/sort priority (#3044). MARKETING_VERSION stays
+// 1.0.1 until Davi decides the next public version name.
+CURRENT_PROJECT_VERSION=10009
 MARKETING_VERSION=1.0.1

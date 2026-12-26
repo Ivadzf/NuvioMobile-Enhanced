@@ -27,7 +27,9 @@
     <string name="subtitle_sync_stat_segments">Partes com deslocamentos diferentes</string>
     <string name="subtitle_sync_stat_coverage">Linhas correspondentes</string>
     <string name="subtitle_sync_stat_user_delay">Seu atraso</string>
+    <string name="autosync_status_partial">Parcialmente sincronizada</string>
     <string name="subtitle_autosync_toast_synced">Sincronia da legenda acertada sozinha</string>
+    <string name="subtitle_autosync_toast_partial">Sincronia da legenda acertada numa parte do vídeo</string>
     <string name="subtitle_autosync_toast_not_needed">A legenda já estava sincronizada</string>
     <string name="subtitle_autosync_toast_failed">Não consegui acertar a sincronia da legenda sozinho</string>
     <string name="player_subtitles_turned_on">Legendas ligadas</string>
