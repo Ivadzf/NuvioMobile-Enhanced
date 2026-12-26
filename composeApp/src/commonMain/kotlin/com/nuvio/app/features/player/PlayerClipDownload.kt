@@ -1,31 +1,18 @@
 package com.nuvio.app.features.player
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.downloads.ClipSourceKind
 import com.nuvio.app.features.downloads.DownloadEnqueueResult
 import com.nuvio.app.features.downloads.DownloadsRepository
@@ -197,144 +184,127 @@ internal fun PlayerClipDownloadPanel(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (!visible) return
+    val tokens = MaterialTheme.nuvio
     val rangeValid = isValidClipRange(clipStartMs, clipEndMs)
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.45f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onDismiss,
-            ),
-        contentAlignment = Alignment.Center,
+    PlayerGlassPanel(
+        visible = visible,
+        title = stringResource(Res.string.player_clip_download),
+        onDismiss = onDismiss,
+        modifier = modifier,
     ) {
-        Column(
-            modifier = Modifier
-                .widthIn(min = 280.dp, max = 380.dp)
-                .padding(horizontal = 24.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(Color.Black.copy(alpha = 0.88f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {},
-                )
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = stringResource(Res.string.player_clip_download),
-                color = Color.White,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                text = if (durationMs > 0L) {
-                    stringResource(
-                        Res.string.player_clip_download_position,
-                        formatClipTime(positionMs),
-                        formatClipTime(durationMs),
-                    )
-                } else {
-                    stringResource(
-                        Res.string.player_clip_download_position_unknown_duration,
-                        formatClipTime(positionMs),
-                    )
-                },
-                color = Color.White.copy(alpha = 0.8f),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            if (blockedReason != null) {
-                Text(
-                    text = stringResource(blockedReason),
-                    color = Color.White.copy(alpha = 0.85f),
-                    style = MaterialTheme.typography.bodyMedium,
+        Text(
+            text = if (durationMs > 0L) {
+                stringResource(
+                    Res.string.player_clip_download_position,
+                    formatClipTime(positionMs),
+                    formatClipTime(durationMs),
                 )
             } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    TextButton(onClick = onMarkLast30s) {
-                        Text(stringResource(Res.string.player_clip_download_last_30s))
-                    }
-                    TextButton(onClick = onMarkLast1Min) {
-                        Text(stringResource(Res.string.player_clip_download_last_1min))
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = clipStartMs?.let { start ->
-                            stringResource(
-                                Res.string.player_clip_download_start_marked,
-                                formatClipTime(start),
-                            )
-                        } ?: stringResource(Res.string.player_clip_download_not_marked),
-                        color = Color.White.copy(alpha = 0.85f),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    TextButton(onClick = onMarkStart) {
-                        Text(stringResource(Res.string.player_clip_download_mark_start))
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = clipEndMs?.let { end ->
-                            stringResource(
-                                Res.string.player_clip_download_end_marked,
-                                formatClipTime(end),
-                            )
-                        } ?: stringResource(Res.string.player_clip_download_not_marked),
-                        color = Color.White.copy(alpha = 0.85f),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    TextButton(onClick = onMarkEnd) {
-                        Text(stringResource(Res.string.player_clip_download_mark_end))
-                    }
-                }
-                if (rangeValid && clipStartMs != null && clipEndMs != null) {
-                    Text(
-                        text = stringResource(
-                            Res.string.player_clip_download_selected,
-                            formatClipTime(clipEndMs - clipStartMs),
-                            formatClipTime(clipStartMs),
-                            formatClipTime(clipEndMs),
-                        ),
-                        color = Color.White,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                Text(
-                    text = stringResource(Res.string.player_clip_download_note),
-                    color = Color.White.copy(alpha = 0.7f),
-                    style = MaterialTheme.typography.bodySmall,
+                stringResource(
+                    Res.string.player_clip_download_position_unknown_duration,
+                    formatClipTime(positionMs),
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(
-                        onClick = onClearMarks,
-                        enabled = clipStartMs != null || clipEndMs != null,
-                    ) {
-                        Text(stringResource(Res.string.player_clip_download_clear))
-                    }
-                    Button(onClick = onDownload, enabled = rangeValid) {
-                        Text(stringResource(Res.string.player_clip_download_action))
-                    }
-                }
+            },
+            color = tokens.colors.textSecondary,
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        if (blockedReason != null) {
+            Text(
+                text = stringResource(blockedReason),
+                color = tokens.colors.textPrimary,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                PlayerGlassTextButton(
+                    label = stringResource(Res.string.player_clip_download_last_30s),
+                    onClick = onMarkLast30s,
+                    modifier = Modifier.weight(1f),
+                )
+                PlayerGlassTextButton(
+                    label = stringResource(Res.string.player_clip_download_last_1min),
+                    onClick = onMarkLast1Min,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = clipStartMs?.let { start ->
+                        stringResource(
+                            Res.string.player_clip_download_start_marked,
+                            formatClipTime(start),
+                        )
+                    } ?: stringResource(Res.string.player_clip_download_not_marked),
+                    color = tokens.colors.textSecondary,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                PlayerGlassTextButton(
+                    label = stringResource(Res.string.player_clip_download_mark_start),
+                    onClick = onMarkStart,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = clipEndMs?.let { end ->
+                        stringResource(
+                            Res.string.player_clip_download_end_marked,
+                            formatClipTime(end),
+                        )
+                    } ?: stringResource(Res.string.player_clip_download_not_marked),
+                    color = tokens.colors.textSecondary,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                PlayerGlassTextButton(
+                    label = stringResource(Res.string.player_clip_download_mark_end),
+                    onClick = onMarkEnd,
+                )
+            }
+            if (rangeValid && clipStartMs != null && clipEndMs != null) {
+                Text(
+                    text = stringResource(
+                        Res.string.player_clip_download_selected,
+                        formatClipTime(clipEndMs - clipStartMs),
+                        formatClipTime(clipStartMs),
+                        formatClipTime(clipEndMs),
+                    ),
+                    color = tokens.colors.textPrimary,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Text(
+                text = stringResource(Res.string.player_clip_download_note),
+                color = tokens.colors.textMuted,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PlayerGlassTextButton(
+                    label = stringResource(Res.string.player_clip_download_clear),
+                    onClick = onClearMarks,
+                    enabled = clipStartMs != null || clipEndMs != null,
+                )
+                PlayerGlassPrimaryButton(
+                    label = stringResource(Res.string.player_clip_download_action),
+                    onClick = onDownload,
+                    enabled = rangeValid,
+                )
             }
         }
     }

@@ -1,33 +1,16 @@
 package com.nuvio.app.features.player
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.downloads.DownloadItem
 import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.downloads.LiveRecordingSourceKind
@@ -203,118 +186,86 @@ internal fun PlayerLiveRecordingPanel(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (!visible) return
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.45f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onDismiss,
-            ),
-        contentAlignment = Alignment.Center,
+    val tokens = MaterialTheme.nuvio
+    PlayerGlassPanel(
+        visible = visible,
+        title = stringResource(Res.string.player_live_record),
+        onDismiss = onDismiss,
+        modifier = modifier,
     ) {
-        Column(
-            modifier = Modifier
-                .widthIn(min = 280.dp, max = 380.dp)
-                .padding(horizontal = 24.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(Color.Black.copy(alpha = 0.88f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {},
-                )
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        Text(
+            text = channelName,
+            color = tokens.colors.textPrimary,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold,
+        )
+        if (activeRecording != null) {
+            val startedAt = activeRecording.recordingStartedAtEpochMs
+                ?: activeRecording.createdAtEpochMs
             Text(
-                text = stringResource(Res.string.player_live_record),
-                color = Color.White,
-                style = MaterialTheme.typography.titleMedium,
+                text = stringResource(
+                    Res.string.player_live_record_status,
+                    formatClipTime((nowMillis - startedAt).coerceAtLeast(0L)),
+                    formatBytes(activeRecording.downloadedBytes),
+                ),
+                color = tokens.colors.textPrimary,
+                style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = channelName,
-                color = Color.White.copy(alpha = 0.85f),
+                text = stringResource(Res.string.player_live_record_note),
+                color = tokens.colors.textMuted,
                 style = MaterialTheme.typography.bodyMedium,
             )
-            if (activeRecording != null) {
-                val startedAt = activeRecording.recordingStartedAtEpochMs
-                    ?: activeRecording.createdAtEpochMs
+            PlayerGlassPrimaryButton(
+                label = stringResource(Res.string.player_live_record_stop),
+                onClick = onStopRecording,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else if (blockedReason != null) {
+            Text(
+                text = stringResource(blockedReason),
+                color = tokens.colors.textPrimary,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        } else {
+            if (program != null) {
                 Text(
                     text = stringResource(
-                        Res.string.player_live_record_status,
-                        formatClipTime((nowMillis - startedAt).coerceAtLeast(0L)),
-                        formatBytes(activeRecording.downloadedBytes),
+                        Res.string.player_live_record_now,
+                        program.title,
+                        formatLiveTvEpgTime(program.endMillis),
                     ),
-                    color = Color.White,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = stringResource(Res.string.player_live_record_note),
-                    color = Color.White.copy(alpha = 0.7f),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    Button(onClick = onStopRecording) {
-                        Text(stringResource(Res.string.player_live_record_stop))
-                    }
-                }
-            } else if (blockedReason != null) {
-                Text(
-                    text = stringResource(blockedReason),
-                    color = Color.White.copy(alpha = 0.85f),
-                    style = MaterialTheme.typography.bodyMedium,
+                    color = tokens.colors.textSecondary,
+                    style = MaterialTheme.typography.bodyLarge,
                 )
             } else {
-                if (program != null) {
-                    Text(
-                        text = stringResource(
-                            Res.string.player_live_record_now,
-                            program.title,
-                            formatLiveTvEpgTime(program.endMillis),
-                        ),
-                        color = Color.White.copy(alpha = 0.85f),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                } else {
-                    Text(
-                        text = stringResource(Res.string.player_live_record_no_epg),
-                        color = Color.White.copy(alpha = 0.85f),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
                 Text(
-                    text = stringResource(Res.string.player_live_record_note),
-                    color = Color.White.copy(alpha = 0.7f),
-                    style = MaterialTheme.typography.bodySmall,
+                    text = stringResource(Res.string.player_live_record_no_epg),
+                    color = tokens.colors.textSecondary,
+                    style = MaterialTheme.typography.bodyLarge,
                 )
-                if (program != null) {
-                    Button(
-                        onClick = onRecordUntilProgramEnd,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            stringResource(
-                                Res.string.player_live_record_until_program_end,
-                                formatLiveTvEpgTime(program.endMillis),
-                            ),
-                        )
-                    }
-                }
-                TextButton(
-                    onClick = onRecordManual,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(Res.string.player_live_record_manual))
-                }
             }
+            Text(
+                text = stringResource(Res.string.player_live_record_note),
+                color = tokens.colors.textMuted,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            if (program != null) {
+                PlayerGlassPrimaryButton(
+                    label = stringResource(
+                        Res.string.player_live_record_until_program_end,
+                        formatLiveTvEpgTime(program.endMillis),
+                    ),
+                    onClick = onRecordUntilProgramEnd,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            PlayerGlassTextButton(
+                label = stringResource(Res.string.player_live_record_manual),
+                onClick = onRecordManual,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

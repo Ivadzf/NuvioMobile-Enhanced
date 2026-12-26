@@ -27,5 +27,13 @@
 // edits merged with the server list (bb40999) and per-indexer Usenet
 // search modes/filters/sort priority (#3044). MARKETING_VERSION stays
 // 1.0.1 until Davi decides the next public version name.
-CURRENT_PROJECT_VERSION=10009
+// 10010 is a rebuild of 1.0.1 with the four fixes from the 10009 device
+// test (2026-12-26): record channel without a guide no longer stalls at
+// 0 B (d52153a), recordings/clips show real duration with working seek
+// (9d5693e), export/share the downloaded clip/recording file (034c6b3),
+// and the record/clip panels use the player glass panel design with
+// theme tokens instead of a small black card. MARKETING_VERSION stays
+// 1.0.1 until Davi decides the next public version name; the code only
+// rises so the build installs over 10009 without losing data.
+CURRENT_PROJECT_VERSION=10010
 MARKETING_VERSION=1.0.1
