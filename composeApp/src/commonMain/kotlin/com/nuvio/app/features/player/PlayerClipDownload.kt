@@ -137,7 +137,9 @@ internal fun PlayerScreenRuntime.enqueueClipDownload() {
         return
     }
     val result = DownloadsRepository.enqueueClip(
-        contentType = contentType,
+        // contentType is nullable in the player args; the parent meta
+        // type (movie/series) is the same classification for the list.
+        contentType = contentType ?: parentMetaType,
         videoId = activeVideoId.orEmpty(),
         parentMetaId = parentMetaId,
         parentMetaType = parentMetaType,
