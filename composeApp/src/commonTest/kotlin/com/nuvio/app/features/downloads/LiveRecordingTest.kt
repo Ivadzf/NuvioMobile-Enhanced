@@ -40,6 +40,21 @@ class LiveRecordingTest {
     }
 
     @Test
+    fun playlistSniffReadsBodyNotUrl() {
+        // Real playlist, with or without BOM/leading whitespace.
+        assertTrue(looksLikeHlsPlaylist("#EXTM3U\n#EXT-X-TARGETDURATION:6\n"))
+        assertTrue(looksLikeHlsPlaylist("\uFEFF#EXTM3U\n"))
+        assertTrue(looksLikeHlsPlaylist("  \n#EXTM3U\n"))
+        // Direct TS served from a .m3u8 URL (channel without a guide,
+        // teste 10009): sync byte head is not a playlist, so the
+        // transfer copies it as a direct stream instead of buffering
+        // it whole forever at 0 B.
+        assertFalse(looksLikeHlsPlaylist("\u0047\u0040\u0011\u0010binary-ts-head"))
+        assertFalse(looksLikeHlsPlaylist(""))
+        assertFalse(looksLikeHlsPlaylist("#EXTINF:6.0,\nseg.ts\n"))
+    }
+
+    @Test
     fun recordingStopAtProgramEndOrCap() {
         val start = 1_000_000L
         // Manual recording: only the duration cap stops it.

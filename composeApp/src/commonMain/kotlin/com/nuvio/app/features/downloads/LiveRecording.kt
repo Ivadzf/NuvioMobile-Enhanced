@@ -27,6 +27,24 @@ internal const val RECORDING_MAX_BYTES = 8L * 1024L * 1024L * 1024L
 /** At most this many channels record at once (explicit user action each). */
 internal const val RECORDING_MAX_CONCURRENT = 2
 
+/**
+ * Largest playlist body a recording reads whole. Real master/media
+ * playlists are far smaller; past this the "playlist" is a media
+ * stream wearing a .m3u8 URL (common on playlist/Xtream channels
+ * without a guide) and must never be buffered without a bound —
+ * that read never ends, writes 0 B and never sees the stop request.
+ */
+internal const val RECORDING_PLAYLIST_MAX_BYTES = 4 * 1024 * 1024
+
+/**
+ * True when the first bytes of a response are an HLS playlist. The
+ * body decides, not the URL or Content-Type: channels whose .m3u8
+ * URL serves a direct TS stream record as a direct stream instead
+ * of being read whole as a playlist that never ends.
+ */
+internal fun looksLikeHlsPlaylist(head: String): Boolean =
+    head.trimStart { it.isWhitespace() || it == '\uFEFF' }.startsWith("#EXTM3U")
+
 /** Why a recording ended early or changed course; stored as a code so the
  *  label follows the app language instead of the language at record time. */
 internal object RecordingNotice {
@@ -64,10 +82,11 @@ enum class LiveRecordingSourceKind {
 }
 
 /**
- * What recording can do with [sourceUrl], by scheme/extension. Unknown
- * http(s) URLs are DirectStream here: the transfer sniffs the first
- * bytes (token URLs often hide .m3u8) and only fails there, clearly,
- * if the answer is neither a playlist nor a media stream. Protocols
+ * What recording can do with [sourceUrl], by scheme/extension. This
+ * only gates recording before it starts; the transfer always sniffs
+ * the first bytes (token URLs hide .m3u8, and .m3u8 URLs serve
+ * direct TS) and lets the body decide HLS vs direct stream.
+ * Protocols
  * the player reaches through other engines (rtsp/rtmp/udp/mms) and
  * DASH cannot be recorded without re-encoding or a proxy.
  */

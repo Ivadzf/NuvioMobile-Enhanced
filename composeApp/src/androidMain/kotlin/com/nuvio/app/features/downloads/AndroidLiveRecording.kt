@@ -1,6 +1,7 @@
 package com.nuvio.app.features.downloads
 
 import android.util.Log
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -15,6 +16,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.player_live_record_failed_empty
@@ -34,9 +37,17 @@ import org.jetbrains.compose.resources.getString
 // HLS ao vivo: poll da playlist media, baixa os segmentos novos (com
 // os headers da fonte em playlist e segmentos, init EXT-X-MAP quando
 // muda) e concatena no .part. Stream direto (TS/progressivo): copia
-// os bytes da resposta. Parar, fim do programa (EPG), teto de
-// duracao/tamanho e espaco livre baixo finalizam o parcial como
-// arquivo tocavel. Copia que falha troca pra proxima copia reserva do
+// os bytes da resposta. Quem decide e o corpo da resposta, nao a
+// URL/Content-Type: canal de lista sem guia com URL .m3u8 servindo
+// TS direto grava como stream direto — ler esse corpo inteiro como
+// "playlist" nunca termina, fica 0 B e o parar nunca e lido (teste
+// 10009). Playlist de verdade e lida com teto
+// (RECORDING_PLAYLIST_MAX_BYTES) e um vigia cancela a chamada em
+// andamento quando parar/fim do programa/teto chega, porque a
+// leitura bloqueante nao consulta shouldStop sozinha. Parar, fim
+// do programa (EPG), teto de duracao/tamanho e espaco livre baixo
+// finalizam o parcial como arquivo tocavel. Copia que falha troca
+// pra proxima copia reserva do
 // mesmo canal no mesmo arquivo, com aviso (RecordingNotice); sem
 // copia, o parcial e finalizado com aviso em vez de descartado.
 // Fonte cifrada (EXT-X-KEY), audio em faixa separada e protocolo sem
@@ -142,13 +153,23 @@ internal suspend fun transferLiveRecording(
                 } catch (error: Exception) {
                     currentCoroutineContext().ensureActive()
                     writtenBytes = state.writtenBytes
-                    lastFailure = error
-                    end = null
-                    Log.w(
-                        RECORDING_TAG,
-                        "recording copy ${index + 1}/${sources.size} failed " +
-                            "bytes=$writtenBytes error=${error.javaClass.simpleName}",
-                    )
+                    // The watchdog cancels the in-flight call when a
+                    // stop/program-end/cap lands during a blocking
+                    // read; that IOException is the requested end,
+                    // not a copy failure, so it never fails over.
+                    val stopEnd = state.endReason()
+                    if (stopEnd != null) {
+                        end = stopEnd
+                        lastFailure = null
+                    } else {
+                        lastFailure = error
+                        end = null
+                        Log.w(
+                            RECORDING_TAG,
+                            "recording copy ${index + 1}/${sources.size} failed " +
+                                "bytes=$writtenBytes error=${error.javaClass.simpleName}",
+                        )
+                    }
                 }
                 val hasNextCopy = index < sources.lastIndex
                 when {
@@ -197,9 +218,23 @@ internal suspend fun transferLiveRecording(
             )
         }
     }
+    // Blocking reads (execute/read) never poll shouldStop, so a stop
+    // or program-end landing mid-read would wait for the read
+    // timeout — or forever on a stream that keeps trickling. The
+    // watchdog cancels the in-flight call; the transfer turns that
+    // IOException back into the requested end via endReason().
+    val watchdog = launch {
+        while (isActive) {
+            if (shouldStop() || System.currentTimeMillis() >= stopAt) {
+                activeCall.get()?.cancel()
+            }
+            delay(250L)
+        }
+    }
     try {
         transfer.await()
     } finally {
+        watchdog.cancel()
         activeCall.get()?.cancel()
     }
 }
@@ -270,17 +305,14 @@ private suspend fun recordFromSource(
         response.close()
         throw recordingFailure(Res.string.player_live_record_failed_empty)
     }
-    val contentType = body.contentType()?.toString()?.lowercase().orEmpty()
-    val declaredHls = liveRecordingSourceKind(source.url) == LiveRecordingSourceKind.Hls ||
-        contentType.contains("mpegurl")
-    if (declaredHls) {
-        val text = body.use { it.string() }
-        val finalUrl = response.request.url.toString()
-        return recordHls(source, client, activeCall, state, text, finalUrl)
-    }
-    // Unknown http(s) URL: sniff the first bytes of this very response.
-    // A playlist is read whole and recorded as HLS; anything else is a
-    // direct stream copied byte for byte.
+    // The body decides, never the URL or Content-Type: playlist
+    // channels without a guide often carry a .m3u8 URL (or an
+    // mpegurl Content-Type) serving a direct TS stream. Reading
+    // that body whole as a "playlist" never ends — 0 B written and
+    // the stop request never read. Sniff the first bytes of this
+    // very response: a real playlist is read whole under a cap and
+    // recorded as HLS; anything else is a direct stream copied
+    // byte for byte, whatever the URL claimed.
     val input = body.byteStream()
     try {
         val firstChunk = ByteArray(64 * 1024)
@@ -289,10 +321,8 @@ private suspend fun recordFromSource(
             throw recordingFailure(Res.string.player_live_record_failed_empty)
         }
         val head = String(firstChunk, 0, minOf(firstRead, 1024), Charsets.UTF_8)
-        if (head.trimStart().startsWith("#EXTM3U")) {
-            val rest = input.readBytes()
-            val text = String(firstChunk, 0, firstRead, Charsets.UTF_8) +
-                String(rest, Charsets.UTF_8)
+        if (looksLikeHlsPlaylist(head)) {
+            val text = readRecordingPlaylistText(input, firstChunk, firstRead, state)
             val finalUrl = response.request.url.toString()
             return recordHls(source, client, activeCall, state, text, finalUrl)
         }
@@ -301,6 +331,39 @@ private suspend fun recordFromSource(
         runCatching { input.close() }
         response.close()
     }
+}
+
+/**
+ * Reads a playlist body whole, bounded: [firstChunk] already holds
+ * [firstRead] bytes of it. Past [RECORDING_PLAYLIST_MAX_BYTES] this
+ * is not a playlist, and a stop/program-end/cap landing mid-read
+ * ends it instead of buffering a stream that never finishes.
+ */
+private fun readRecordingPlaylistText(
+    input: InputStream,
+    firstChunk: ByteArray,
+    firstRead: Int,
+    state: RecordingState,
+): String {
+    val collected = ByteArrayOutputStream()
+    collected.write(firstChunk, 0, firstRead)
+    val buffer = ByteArray(64 * 1024)
+    while (true) {
+        if (state.endReason() != null) {
+            throw IOException("Recording end requested while reading playlist")
+        }
+        val read = input.read(buffer)
+        if (read == -1) break
+        if (read > 0) {
+            collected.write(buffer, 0, read)
+            if (collected.size() > RECORDING_PLAYLIST_MAX_BYTES) {
+                throw recordingFailure(
+                    Res.string.player_live_record_failed_unsupported,
+                )
+            }
+        }
+    }
+    return String(collected.toByteArray(), Charsets.UTF_8).removePrefix("\uFEFF")
 }
 
 private suspend fun recordDirectStream(
@@ -340,7 +403,7 @@ private suspend fun recordHls(
             val variant = pickHlsVariantForClip(parsed.variants)
                 ?: throw recordingFailure(Res.string.player_live_record_failed_separate_audio)
             playlistUrl = resolveRecordingUri(playlistUrl, variant.uri)
-            val (text, finalUrl) = fetchRecordingText(source, client, activeCall, playlistUrl)
+            val (text, finalUrl) = fetchRecordingText(source, client, activeCall, playlistUrl, state)
             playlistText = text
             playlistUrl = finalUrl
         }
@@ -410,7 +473,7 @@ private suspend fun recordHls(
             delay(250L)
             sleptMs += 250L
         }
-        val (text, finalUrl) = fetchRecordingTextWithRetry(source, client, activeCall, playlistUrl)
+        val (text, finalUrl) = fetchRecordingTextWithRetry(source, client, activeCall, playlistUrl, state)
         playlistText = text
         playlistUrl = finalUrl
     }
@@ -421,16 +484,19 @@ private suspend fun fetchRecordingTextWithRetry(
     client: OkHttpClient,
     activeCall: AtomicReference<Call?>,
     url: String,
+    state: RecordingState,
 ): Pair<String, String> {
     var lastError: Exception? = null
     repeat(3) { attempt ->
         currentCoroutineContext().ensureActive()
         try {
-            return fetchRecordingText(source, client, activeCall, url)
+            return fetchRecordingText(source, client, activeCall, url, state)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
             currentCoroutineContext().ensureActive()
+            // A requested end is not a fetch failure: never retry it.
+            if (state.endReason() != null) throw error
             lastError = error
             if (attempt < 2) delay(1_000L * (attempt + 1))
         }
@@ -443,14 +509,23 @@ private suspend fun fetchRecordingText(
     client: OkHttpClient,
     activeCall: AtomicReference<Call?>,
     url: String,
+    state: RecordingState,
 ): Pair<String, String> {
     currentCoroutineContext().ensureActive()
+    if (state.endReason() != null) {
+        throw IOException("Recording end requested before playlist fetch")
+    }
     val call = client.newCall(recordingRequestBuilder(source, url).build())
     activeCall.set(call)
     return call.execute().use { response ->
         if (!response.isSuccessful) throw DownloadHttpException(response.code)
-        val text = response.body?.string()
+        val body = response.body
             ?: throw recordingFailure(Res.string.player_live_record_failed_empty)
+        // Bounded read, same as the first playlist: a variant or
+        // poll URL serving a media stream must not buffer forever.
+        val text = body.byteStream().use { input ->
+            readRecordingPlaylistText(input, ByteArray(0), 0, state)
+        }
         text to response.request.url.toString()
     }
 }
@@ -477,6 +552,8 @@ private suspend fun downloadRecordingPiece(
             throw cancelled
         } catch (error: Exception) {
             currentCoroutineContext().ensureActive()
+            // A requested end is not a segment failure: never retry it.
+            if (state.endReason() != null) throw error
             lastError = error
             if (state.writtenBytes != bytesBefore || attempt == 2) throw error
             delay(500L * (attempt + 1))
@@ -528,6 +605,9 @@ private suspend fun downloadRecordingPieceOnce(
                     state.write(buffer, offsetInBuffer, count)
                     written += count
                     remaining -= count
+                    // Bytes rise in the list during the segment, not
+                    // only after it (the scheduler throttles to 1 s).
+                    state.reportProgress()
                 }
             }
         }
