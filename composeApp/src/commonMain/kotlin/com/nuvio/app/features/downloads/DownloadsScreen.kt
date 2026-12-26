@@ -55,6 +55,10 @@ import nuvio.composeapp.generated.resources.downloads_delete_message
 import nuvio.composeapp.generated.resources.downloads_delete_title
 import nuvio.composeapp.generated.resources.downloads_empty_message
 import nuvio.composeapp.generated.resources.downloads_empty_title
+import nuvio.composeapp.generated.resources.downloads_export_done
+import nuvio.composeapp.generated.resources.downloads_export_failed
+import nuvio.composeapp.generated.resources.downloads_export_not_ready
+import nuvio.composeapp.generated.resources.downloads_share_failed
 import nuvio.composeapp.generated.resources.downloads_episodes
 import nuvio.composeapp.generated.resources.downloads_open_directory
 import nuvio.composeapp.generated.resources.downloads_open_directory_failed
@@ -206,6 +210,20 @@ fun DownloadsScreen(
         }
     }
 
+    val exportDoneText = stringResource(Res.string.downloads_export_done)
+    val exportFailedText = stringResource(Res.string.downloads_export_failed)
+    val exportNotReadyText = stringResource(Res.string.downloads_export_not_ready)
+    val shareFailedText = stringResource(Res.string.downloads_share_failed)
+    // Export and share share one failure toast slot; remember which one
+    // is in flight so the message names the action the person picked.
+    var exportInFlight by remember { mutableStateOf(true) }
+    val exportLauncher = rememberDownloadExportLauncher(
+        onExported = { NuvioToastController.show(exportDoneText) },
+        onFailed = {
+            NuvioToastController.show(if (exportInFlight) exportFailedText else shareFailedText)
+        },
+    )
+
     val actionsItem = actionsItemId?.let { id -> uiState.items.firstOrNull { it.id == id } }
     DownloadActionSheet(
         item = actionsItem,
@@ -214,6 +232,24 @@ fun DownloadsScreen(
         onPlay = { actionsItem?.let(onOpenDownload) },
         onToggleTransfer = { actionsItem?.toggleTransfer() },
         onOpenDetails = { actionsItem?.let(onOpenDetails) },
+        onExport = {
+            val item = actionsItem
+            if (item == null || !item.isExportable) {
+                NuvioToastController.show(exportNotReadyText)
+            } else {
+                exportInFlight = true
+                exportLauncher.export(item)
+            }
+        },
+        onShare = {
+            val item = actionsItem
+            if (item == null || !item.isExportable) {
+                NuvioToastController.show(exportNotReadyText)
+            } else {
+                exportInFlight = false
+                exportLauncher.share(item)
+            }
+        },
         onDelete = { deleteItemId = actionsItem?.id },
     )
 

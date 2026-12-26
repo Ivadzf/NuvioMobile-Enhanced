@@ -676,6 +676,12 @@
     <string name="downloads_downloading_count">%1$d baixando</string>
     <string name="downloads_empty_message">Mantenha uma fonte pressionada e escolha Baixar arquivo para assistir offline.</string>
     <string name="downloads_empty_title">Nenhum download ainda</string>
+    <string name="downloads_export">Exportar arquivo</string>
+    <string name="downloads_export_done">Arquivo exportado</string>
+    <string name="downloads_export_failed">Não foi possível exportar o arquivo</string>
+    <string name="downloads_export_not_ready">Espere terminar antes de exportar ou compartilhar</string>
+    <string name="downloads_share">Compartilhar arquivo</string>
+    <string name="downloads_share_failed">Não foi possível compartilhar o arquivo</string>
     <string name="downloads_open_directory">Abrir pasta de downloads</string>
     <string name="downloads_open_directory_failed">Não foi possível abrir a pasta de downloads</string>
     <string name="downloads_pause_all">Pausar todos</string>

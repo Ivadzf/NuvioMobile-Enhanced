@@ -637,6 +637,12 @@
     <string name="downloads_empty_episodes">Nenhum episódio concluído</string>
     <string name="downloads_empty_title">Ainda sem transferências</string>
     <string name="downloads_episode_count">%1$d episódio(s) transferido(s)</string>
+    <string name="downloads_export">Exportar ficheiro</string>
+    <string name="downloads_export_done">Ficheiro exportado</string>
+    <string name="downloads_export_failed">Não foi possível exportar o ficheiro</string>
+    <string name="downloads_export_not_ready">Espere terminar antes de exportar ou partilhar</string>
+    <string name="downloads_share">Partilhar ficheiro</string>
+    <string name="downloads_share_failed">Não foi possível partilhar o ficheiro</string>
     <string name="downloads_open_directory">Abrir pasta de transferências</string>
     <string name="downloads_open_directory_failed">Não foi possível abrir a pasta de transferências</string>
     <string name="downloads_section_active">Ativo</string>
